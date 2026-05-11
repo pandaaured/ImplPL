@@ -209,11 +209,11 @@ inductive HasType : Context →  Exp.e →  Typ.t →  Prop where
   | var : Γ.lookup x = some τ →  HasType Γ (.fv x) τ
   | lam : (∀ x, HasType (Γ.extend x τ1) (Exp.unbind x 0 body) τ2) →
           HasType Γ (.lam τ1 body) (.arrow τ1 τ2)
-  | ap  : HasType Γ e1 (.arrow τ1 τ2) → HasType Γ e2 τ1 →  HasType Γ (.ap e1 e2) τ2
+  | ap  : HasType Γ e1 (.arrow τ1 τ2) →  HasType Γ e2 τ1 →  HasType Γ (.ap e1 e2) τ2
   | triv : HasType Γ .triv .unit
-  | pair : HasType Γ e1 τ1 → HasType Γ e2 τ2 →  HasType Γ (.pair e1 e2) (.prod τ1 τ2)
-  | prL {e : Exp.e} : HasType Γ e (.prod τ1 τ2) → HasType Γ (.prL e) τ1
-  | prR {e : Exp.e} : HasType Γ e (.prod τ1 τ2) → HasType Γ (.prR e) τ2
+  | pair : HasType Γ e1 τ1 →  HasType Γ e2 τ2 →  HasType Γ (.pair e1 e2) (.prod τ1 τ2)
+  | prL {e : Exp.e} : HasType Γ e (.prod τ1 τ2) →  HasType Γ (.prL e) τ1
+  | prR {e : Exp.e} : HasType Γ e (.prod τ1 τ2) →  HasType Γ (.prR e) τ2
   | absurd {e : Exp.e} : HasType Γ e .void →  HasType Γ (.absurd τ e) τ
   | inL {e : Exp.e} : HasType Γ e τ1 →  HasType Γ (.inL τ1 τ2 e) (.sum τ1 τ2)
   | inR {e : Exp.e} : HasType Γ e τ2 →  HasType Γ (.inR τ1 τ2 e) (.sum τ1 τ2)
@@ -224,8 +224,8 @@ inductive HasType : Context →  Exp.e →  Typ.t →  Prop where
 
 end Statics
 
+-- We implement the Dynamics of PSF here.
 namespace Dynamics
-
 -- judgement e val
 inductive Val : Exp.e -> Prop where
   | lam : Val (Exp.into (.lam τ x e))
@@ -239,15 +239,95 @@ inductive Step : Exp.e -> Exp.e -> Prop where
   | beta : Val e2 -> Step (.ap (Exp.into (.lam τ x body)) e2)
                           (Exp.subst x e2 body)
   | ap1 : Step e1 e1' -> Step (.ap e1 e2) (.ap e1' e2)
-  | ap2 : Val e1 -> Step e2 e2' -> Step (.ap e1 e2) (.ap e2 e2')
+  | ap2 : Val e1 -> Step e2 e2' -> Step (.ap e1 e2) (.ap e1 e2')
   | prL : Val e -> Step (.prL (.pair e1 e2)) e1
   | prR : Val e -> Step (.prR (.pair e1 e2)) e2
   | case : Val e -> Step (.case τ (Exp.into (.inL τ1 τ2 e)) l r)
                          (Exp.subst x e l)
 
-open Statics Context
+end Dynamics
 
-theorem progress {e : Exp.e} {τ : Typ.t} : HasType .empty e τ -> Val e ∨ ∃ e', Step e e' := by
+
+namespace Canonical
+open Statics Context Dynamics
+theorem UnitForm : Val e →  HasType .empty e .unit →  e = .triv := by
+  intro value type
+  cases value with
+  | triv => rfl
+  | lam => cases type 
+  | pair => cases type 
+  | inL => cases type
+  | inR => cases type
+
+theorem ArrowForm : Val e -> HasType .empty e (.arrow τ1 τ2) ->
+  ∃ x body, e = Exp.into (.lam τ1 x body) := by
+    intro value type
+    cases value with
+  | triv => cases type
+  | lam => cases type
+           apply Exists.intro
+           apply Exists.intro
+           rfl
+  | pair => cases type 
+  | inL => cases type
+  | inR => cases type
+
+theorem ProductForm : Val e -> HasType .empty e (.prod τ1 τ2) ->
+  ∃ e1 e2, e = .pair e1 e2 ∧ Val e1 ∧ Val e2 := by
+    intro value type
+    cases value with
+    | lam => cases type
+    | triv => cases type
+    | pair => cases type
+              apply Exists.intro
+              apply Exists.intro
+              constructor
+              . rfl
+              constructor
+              . assumption
+              . assumption
+    | inL => cases type
+    | inR => cases type
+
+theorem SumForm : Val e -> HasType .empty e (.sum τ1 τ2) -> 
+  (∃ v, e = .inL τ1 τ2 v ∧ Val v) ∨ (∃ v, e = .inR τ1 τ2 v ∧ Val v) := by
+    intro value type
+    cases value with
+    | lam => cases type
+    | triv => cases type
+    | pair => cases type
+    | inL => cases type
+             apply Or.inl
+             apply Exists.intro
+             constructor
+             . rfl
+             . assumption
+    | inR => cases type
+             apply Or.inr
+             apply Exists.intro
+             constructor 
+             . rfl
+             . assumption
+
+theorem VoidForm : Val e -> HasType .empty e .void -> False := by
+  intro value type
+  cases value with
+  | lam => cases type
+  | triv => cases type
+  | pair => cases type
+  | inL => cases type
+  | inR => cases type
+end Canonical
+
+namespace Inversion
+end Inversion
+
+namespace Substitution
+end Substitution
+
+namespace Safety
+open Statics Context Dynamics Canonical
+theorem progress {e : Exp.e} {τ : Typ.t} : HasType .empty e τ -> Val e ∨ ∃ e', Step e e' := by 
   intro a
   cases τ with
   | arrow => sorry
@@ -258,8 +338,7 @@ theorem progress {e : Exp.e} {τ : Typ.t} : HasType .empty e τ -> Val e ∨ ∃
 
 theorem preservation : HasType .empty e τ -> Step e e' -> HasType .empty e' τ := by 
   sorry
-end Dynamics 
-
+end Safety
 
 end FPS
 
