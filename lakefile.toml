@@ -1,0 +1,10 @@
+name = "implPL"
+version = "0.1.0"
+defaultTargets = ["implpl"]
+
+[[lean_lib]]
+name = "ImplPL"
+
+[[lean_exe]]
+name = "implpl"
+root = "Main"
