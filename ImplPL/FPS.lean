@@ -1,5 +1,20 @@
+/- 
+The namespace for the language FPS: encoding functiont ypes, product types, and
+sum types. This namespace consists of nested namespaces for the sorts of the language,
+the statics, the dynamics, as well as related lemmas and finally the principal safety
+results of the language: progress and preservation.
+These namespaces are
+- Typ (for the Type layer)
+- Exp (for the Expression layer)
+- Context (for the typing context)
+- Statics 
+- Dynamics
+- Canonical (for the Canonical Forms lemmata for each form)
+- Inversion (for the Inversion lemma)
+- Substitution (for the Substitution lemma)
+- Safety (for Progress and Preservation)
+-/
 namespace FPS
--- The layer for the sort of types.
 namespace Typ
 inductive t where
   | arrow : t -> t -> t
@@ -10,7 +25,6 @@ inductive t where
   deriving DecidableEq, Repr, Inhabited
 
 def aequiv (t1 t2 : t) : Bool := t1 == t2
-
 end Typ
 
 -- The layer for the sort of expressions.
@@ -125,7 +139,6 @@ def subst (x : String) (s : e) : e -> e
   | .inL τ1 τ2 t  => .inL τ1 τ2 (subst x s t)
   | .inR τ1 τ2 t  => .inR τ1 τ2 (subst x s t)
   | .case τ t l r => .case τ (subst x s t) (subst x s l) (subst x s r)
-
 end Exp
 
 def Context := String -> Option Typ.t 
@@ -138,13 +151,11 @@ def extend (Γ : Context) (x : String) (τ : Typ.t) : Context :=
 
 def lookup (Γ : Context) (x : String) : Option Typ.t := Γ x
 
-notation Γ " , " x " : " τ => Context.extend Γ x τ
-
+notation Γ " , " x " typesTo " τ => Context.extend Γ x τ
 end Context
 
 namespace Statics
 open Context Exp Typ
-
 inductive TypeError where
   | elim : String -> Exp.e -> Typ.t -> TypeError
   | check : Exp.e -> Typ.t -> Typ.t -> TypeError
@@ -158,7 +169,7 @@ partial def inferType (Γ : Context) (exp : Exp.e) : Except TypeError Typ.t := d
     | some τ => return τ
     | none => throw (.elim "Unbound variable" exp .unit)
   | .lam τ1 x body => 
-    let τ2 <- inferType (Γ.extend x τ1) body
+    let τ2 <- inferType (Γ, x typesTo τ1) body
     return .arrow τ1 τ2
   | .ap e1 e2 => 
     match <- inferType Γ e1 with
@@ -221,7 +232,6 @@ inductive HasType : Context →  Exp.e →  Typ.t →  Prop where
            (∀ x, HasType (Γ.extend x τ1) (Exp.unbind x 0 l) τ) →
            (∀ x, HasType (Γ.extend x τ2) (Exp.unbind x 0 r) τ) →
            HasType Γ (.case τ e l r) τ
-
 end Statics
 
 -- We implement the Dynamics of PSF here.
@@ -244,9 +254,7 @@ inductive Step : Exp.e -> Exp.e -> Prop where
   | prR : Val e -> Step (.prR (.pair e1 e2)) e2
   | case : Val e -> Step (.case τ (Exp.into (.inL τ1 τ2 e)) l r)
                          (Exp.subst x e l)
-
 end Dynamics
-
 
 namespace Canonical
 open Statics Context Dynamics
@@ -320,6 +328,15 @@ theorem VoidForm : Val e -> HasType .empty e .void -> False := by
 end Canonical
 
 namespace Inversion
+open Statics
+theorem Pair {Γ e1 e2 τ1 τ2} : HasType Γ (.pair e1 e2) τ ->
+  τ = .prod τ1 τ2 ∧ HasType Γ e1 τ1 ∧ HasType Γ e2 τ2 := by
+    intro hasPairType
+    constructor
+    sorry
+    constructor
+    sorry
+    sorry
 end Inversion
 
 namespace Substitution
