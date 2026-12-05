@@ -1,5 +1,5 @@
 /- 
-The namespace for the language FPS: encoding functiont ypes, product types, and
+The namespace for the language FPS: encoding function types, product types, and
 sum types. This namespace consists of nested namespaces for the sorts of the language,
 the statics, the dynamics, as well as related lemmas and finally the principal safety
 results of the language: progress and preservation.
