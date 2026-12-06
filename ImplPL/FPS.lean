@@ -63,7 +63,7 @@ private def freshName (base : String) : StateT Nat Id String := do
   modify (· + 1)
   return base ++ toString n
 
-private def bind (x : String) (i : Nat) : e → e
+private def bind (x : String) (i : Nat) : e →  e
   | .fv y         => if x == y then .bv i else .fv y
   | .bv k         => .bv k
   | .lam τ body   => .lam τ (bind x (i+1) body)
@@ -77,7 +77,7 @@ private def bind (x : String) (i : Nat) : e → e
   | .inR τ1 τ2 t  => .inR τ1 τ2 (bind x i t)
   | .case τ t l r => .case τ (bind x i t) (bind x (i+1) l) (bind x (i+1) r)
 
-private def unbind (x : String) (i : Nat) : e → e
+private def unbind (x : String) (i : Nat) : e →  e
   | .fv y         => .fv y
   | .bv k         => if k == i then .fv x else .bv k
   | .lam τ body   => .lam τ (unbind x (i+1) body)
